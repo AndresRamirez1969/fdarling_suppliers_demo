@@ -1,0 +1,13 @@
+# Generated store (created by running the pipeline)
+*.db
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Editor
+.vscode/
+
+# Throwaway scripts
+scratch_*.py
