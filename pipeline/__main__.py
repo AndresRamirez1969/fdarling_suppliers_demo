@@ -2,6 +2,7 @@ from collections import Counter
 from pathlib import Path
 from pipeline import parser, rules, store, report
 import sys
+import argparse
 
 def run(run_dir: Path, conn):
     read_counts = Counter()
@@ -25,9 +26,21 @@ def run(run_dir: Path, conn):
     results = store.publish(conn, winners, prices)
     return read_counts, rejections, len(winners), results
 
-if __name__ == "__main__":
-    run_dir = Path(sys.argv[1])
-    conn = store.open_store("store.db")
+def main():
+    args_parser = argparse.ArgumentParser(
+        description="Ingest supplier feeds and publish changes to the store.")
+    args_parser.add_argument("run_dir", type=Path,
+                             help="folder with the supplier files, e.g. data/run1")
+    args_parser.add_argument("--db", type=Path, default=Path("store.db"),
+                             help="SQLite store file (default: store.db)")
+    args = args_parser.parse_args()
 
-    print(report.format_report(run_dir, *run(run_dir, conn)))
-    conn.close()
+    conn = store.open_store(args.db)
+    try:
+        print(report.format_report(args.run_dir, *run(args.run_dir, conn)))
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    main()

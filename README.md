@@ -12,49 +12,52 @@ publishes changes idempotently to a local store (SQLite standing in for Shopify)
 ```bash
 python -m pipeline data/run1 --db store.db
 python -m pipeline data/run2 --db store.db
-pytest
 ```
 
-<!-- Pega aquí un ejemplo real del reporte que imprime tu pipeline. -->
+After cloning and running the repo, you should see something like this:
+Run: data\run1
+
+Records read:
+supplier A: 425
+supplier B: 323
+supplier C: 303
+
+Rejected: 11
+missing_certificate: 3
+invalid_carat: 2
+invalid_shape: 2
+invalid_color: 1
+invalid_cost: 1
+unsupported_currency: 1
+malformed_record: 1
+
+Sellable SKUs: 768
+
+Store changes:
+created: 768
+updated: 0
+archived: 0
+unchanged: 0
 
 ## How it works
 
-First to-do should be to identify each provider
+Ingests /data/run\* folders with 3 data sources each. They have different headers and formats to better simulate getting a product catalog from different suppliers.
 
-<!-- 4–6 líneas o un diagrama simple:
-     parse (per supplier) → normalize & validate → pick best offer → price → diff against store → publish → report -->
+The pipeline goes like this:
+parser.py: reads and parses the data depending on it's contents, each supplier has their own function. --> each line parsed from the files goes through a validation journey that lives in rules.py. Cleans, and normalizes every single record individually to guarantee good data. --> Results get stored in local sqlite database, created in store.py --> report.py formats the resulting data to return a more legible result.
 
 ## Design decisions and tradeoffs
 
-<!-- La sección más importante. 4–6 decisiones, cada una con: qué decidiste, qué alternativa
-     descartaste y por qué. Ideas:
-     - SKU por certificado en vez de por ID del proveedor.
-     - Rechazar el registro y seguir, en vez de fallar la corrida completa.
-     - Archivar en vez de borrar.
-     - Decimal en vez de float para dinero.
-     - Cómo detectas "cambió algo" para que la publicación sea idempotente.
-     - Cualquier ambigüedad del enunciado y cómo la interpretaste. -->
-
-## Data quality
-
-<!-- Qué problemas trae cada proveedor y cómo los manejas. Qué harías con los rechazos en
-     producción (¿alertar?, ¿avisar al proveedor?, ¿umbral para detener la publicación?). -->
+     - SKU per certificate rather than per provider ID: this guarantees each SKU is unique and that only the best offer is stored
+     - If a record is found to break a rule or be malformed, pipeline continues instead of breaking completely
+     - Nothing gets deleted. If a better offer is found, it replaces the previous one. A product gets archived if it is no longer for sale.
 
 ## Running this in production
 
-<!-- Cómo lo llevarías a su stack, sin construirlo:
-     - Los feeds llegan a S3 → un evento dispara una tarea (Lambda o ECS según el tamaño).
-     - Shopify: límites de la API, reintentos con backoff, publicar en lotes, idempotencia.
-     - Qué pasa si un feed llega vacío o con la mitad de filas (¿archivas todo? probablemente no).
-     - Monitoreo: qué métricas y alertas pondrías.
-     - Cómo evitar que dos corridas se pisen. -->
+Data feeds would arrive in S3 -> event would start task (Lambda or ECS, depending on the size)
+Alerts would be issued in slack in case a file has a suspicious amount of malformed data to review manually
 
 ## How I used AI coding agents
 
-<!-- Concreto, no genérico. 2–3 ejemplos de tus NOTES.md:
-     - "Asked Claude Code to ... It produced ... I caught ... and changed it to ..."
-     - Qué delegaste, qué revisaste siempre, cuándo no confiaste en el resultado. -->
-
-## What I'd do next
-
-<!-- 3–5 bullets: lo que dejaste fuera a propósito y por qué. -->
+     - Claude AI was used to create the fictional catalogs for each supplier, making sure there are plenty of edge cases to be considered.
+     - Debugging was mostly delegated to AI agent integrated in IDE
